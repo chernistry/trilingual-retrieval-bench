@@ -286,6 +286,9 @@ def _ordinary(word: str, dic: set[str]) -> bool:
     return False
 
 
+_WORD_LISTS = (Path("/usr/share/dict/words"), Path("/usr/dict/words"))
+
+
 def _dictionary() -> set[str]:
     """Lowercase ordinary-English words, for the collision test.
 
@@ -297,7 +300,7 @@ def _dictionary() -> set[str]:
     if _DICT is not None:
         return _DICT
     words: set[str] = set()
-    for p in (Path("/usr/share/dict/words"), Path("/usr/dict/words")):
+    for p in _WORD_LISTS:
         if p.exists():
             try:
                 words = {
