@@ -28,6 +28,16 @@ SALT = bytes(range(32))
 # ---------------------------------------------------------------------------
 
 
+@pytest.fixture(autouse=True)
+def word_list(tmp_path, monkeypatch):
+    """Keep ordinary-word tests independent of the host's optional dictionary."""
+    words = tmp_path / "words"
+    words.write_text("advanced\nbeacon\ndata\ndistribution\nsolution\nuser\n", encoding="utf-8")
+    monkeypatch.setattr(S, "_WORD_LISTS", (words,))
+    monkeypatch.setattr(S, "_DICT", None)
+    return words
+
+
 def _tree(root: Path) -> Path:
     """A synthetic source tree with one of every harvestable shape."""
     src = root / "zorvex"
@@ -217,6 +227,15 @@ def _beacon(tmp_path: Path, strict: bool = False):
     scr = S.Scrubber(deny, S.PseudonymMap(path=tmp_path / "m.json", salt=SALT),
                      strict=strict)
     return deny, scr
+
+
+def test_missing_word_list_keeps_the_technical_vocabulary(tmp_path, word_list):
+    word_list.unlink()
+    deny, scr = _beacon(tmp_path)
+    assert "python" in S._dictionary()
+    assert deny.terms["term:beacon"].ambiguous is False
+    out, _ = scr.scrub_text("The lighthouse sent a beacon across the water.")
+    assert "beacon" not in out.lower()
 
 
 def test_ambiguous_term_is_marked_and_not_replaced_as_a_bare_word(tmp_path):

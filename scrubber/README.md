@@ -101,8 +101,11 @@ lists the identifiers in clear.
 - The rules are tuned for English text. The built-in word lists (top-level
   domains, ticket-prefix stop words, technology names) are short and are not
   exhaustive.
-- Ordinary English words that are also identifiers are left alone outside
-  identifier context unless `--strict` is given.
+- The ordinary-word check uses `/usr/share/dict/words` or `/usr/dict/words`
+  when present. Without a system dictionary it uses only the built-in
+  technical vocabulary and may replace more words in prose. Recognised
+  ordinary words are left alone outside identifier context unless
+  `--strict` is given.
 - It does not look for credentials, personal data in free text, or the content
   of images and binary files. Only prose-suffix files are read.
 - Review the denylist and the output before publishing either. `verify` checks
