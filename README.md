@@ -38,9 +38,9 @@ results are recorded in this repository yet.
 {"q": "query text", "lang": "ru", "expect": ["corpus/ru/b01-<slug>.md"], "kind": "date"}
 ```
 
-- `q`: the query as a user would type it.
+- `q` must be a nonblank string containing the user's query.
 - `lang`: query language, `ru`, `en` or `he`.
-- `expect`: corpus paths, relative to the repository root, of the documents that answer it.
+- `expect` must list at least one document that answers the query. Each path is relative to the repository root.
   The document language may differ from `lang` (cross-lingual query).
 - `kind`: `fact`, `date`, `amount` or `howto`.
 
@@ -54,12 +54,15 @@ from the document language) and `relevant`, and turns `expect` into absolute pat
 ```
 python3 tools/check_corpus.py b01
 make check            # all batches
+python3 -m unittest discover -s tests -v   # synthetic acceptance tests
 ```
 
 For one batch it checks that the manifest and gold rows point at existing files, each
 document starts with a heading and has 120 to 1200 words, its language matches its folder,
 and it has no 9-digit numbers, Israeli mobile-number shapes or real-provider e-mail
 addresses. It exits 0 when the batch is accepted.
+
+Run `make check` before `make eval`. The merge step reads the gold files directly and skips validation.
 
 ## Indexing and evaluation (external engine)
 
