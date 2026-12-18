@@ -23,16 +23,27 @@ rows = [json.loads(l) for l in gold.read_text().splitlines() if l.strip()]
 if len(rows) < 3:
     errs.append(f"gold: {len(rows)} rows, need >= 3")
 docs = set()
-for r in rows:
-    for k in ("q", "lang", "expect", "kind"):
-        if k not in r:
-            errs.append(f"gold row missing {k}: {r}")
-    for p in r.get("expect", []):
+for i, r in enumerate(rows, 1):
+    if not isinstance(r, dict):
+        errs.append(f"gold row {i} must be an object")
+        continue
+    if not isinstance(r.get("q"), str) or not r["q"].strip():
+        errs.append(f"gold row {i} needs nonblank text in q")
+    if r.get("lang") not in ("ru", "en", "he"):
+        errs.append(f"gold row {i} needs lang set to ru, en or he")
+    if "kind" not in r:
+        errs.append(f"gold row {i} is missing kind")
+    expected = r.get("expect")
+    if not isinstance(expected, list) or not expected:
+        errs.append(f"gold row {i} needs a nonempty list in expect")
+        continue
+    for p in expected:
+        if not isinstance(p, str) or not p.strip():
+            errs.append(f"gold row {i} needs nonblank paths in expect")
+            continue
         if not (ROOT / p).exists():
             errs.append(f"gold expect not found: {p}")
         docs.add(p)
-    if r.get("lang") not in ("ru", "en", "he"):
-        errs.append(f"gold lang bad: {r.get('lang')}")
 
 manifest = ROOT / "gold" / f"{batch}.files"
 if not manifest.exists():
