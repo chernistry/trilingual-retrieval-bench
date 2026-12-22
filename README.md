@@ -62,7 +62,16 @@ document starts with a heading and has 120 to 1200 words, its language matches i
 and it has no 9-digit numbers, Israeli mobile-number shapes or real-provider e-mail
 addresses. It exits 0 when the batch is accepted.
 
-Run `make check` before `make eval`. The merge step reads the gold files directly and skips validation.
+Each batch needs at least eight distinct document paths. Use the exact
+`corpus/<language>/bNN-<slug>.md` spelling for the batch in both files.
+Repeated rows, symlinks and path aliases fail the check. A document can
+answer multiple queries, but list it only once within a single answer set.
+These counts measure paths. They do not establish independent authorship
+or distinguish copied text.
+
+Run `make check` before `make eval`. The checker requires all ten batches
+from `b01` to `b10` and checks an additional batch if either file is present. The merge step still reads the gold files
+directly and skips validation. It derives `relevant` from `expect` on every row.
 
 ## Indexing and evaluation (external engine)
 

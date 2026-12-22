@@ -2,13 +2,53 @@
 """Verify one synthetic-corpus batch: files exist, language matches folder,
 length is in range, gold rows point at real files, no identifier shapes that
 could be mistaken for real ones. Exit 0 = batch accepted."""
-import json, re, sys
+import json, re, subprocess, sys
+from functools import lru_cache
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+if sys.argv[1:] == ["--all"]:
+    batches = {f"b{i:02d}" for i in range(1, 11)}
+    batches.update(p.stem for suffix in ("files", "jsonl")
+                   for p in (ROOT / "gold").glob(f"b*.{suffix}"))
+    missing = [f"{name}.{suffix}" for name in sorted(batches)
+               for suffix in ("files", "jsonl")
+               if not (ROOT / "gold" / f"{name}.{suffix}").is_file()]
+    if missing:
+        sys.exit("missing batch files: " + ", ".join(missing))
+    for name in sorted(batches):
+        result = subprocess.run([sys.executable, __file__, name])
+        if result.returncode:
+            sys.exit(1)
+    sys.exit(0)
+if len(sys.argv) != 2:
+    sys.exit("usage: check_corpus.py bNN | --all")
 batch = sys.argv[1]
+if not re.fullmatch(r"b[0-9]{2}", batch):
+    sys.exit("expected a batch such as b01")
 gold = ROOT / "gold" / f"{batch}.jsonl"
 errs = []
+
+@lru_cache(maxsize=3)
+def names(directory):
+    # Require exact spelling even on case-insensitive filesystems.
+    return {entry.name for entry in directory.iterdir()}
+
+
+def document(path, where):
+    """Accept one canonical spelling for a file owned by this batch."""
+    if not re.fullmatch(rf"corpus/(ru|en|he)/{batch}-[^/\\\x00]+\.md", path):
+        errs.append(f"{where}: expected a canonical corpus path for {batch}")
+        return False
+    file = ROOT / path
+    if any(p.is_symlink() for p in (ROOT / "corpus", file.parent, file)):
+        errs.append(f"{where}: symlink in corpus path")
+        return False
+    if not file.is_file() or file.name not in names(file.parent):
+        errs.append(f"{where}: missing document")
+        return False
+    return True
+
 
 def lang_of(text):
     cyr = len(re.findall(r"[Ѐ-ӿ]", text))
@@ -37,24 +77,31 @@ for i, r in enumerate(rows, 1):
     if not isinstance(expected, list) or not expected:
         errs.append(f"gold row {i} needs a nonempty list in expect")
         continue
+    answers = set()
     for p in expected:
         if not isinstance(p, str) or not p.strip():
             errs.append(f"gold row {i} needs nonblank paths in expect")
             continue
-        if not (ROOT / p).exists():
-            errs.append(f"gold expect not found: {p}")
-        docs.add(p)
+        if p in answers:
+            errs.append(f"gold row {i}: duplicate path in expect")
+            continue
+        answers.add(p)
+        if document(p, f"gold row {i} expect"):
+            docs.add(p)
 
 manifest = ROOT / "gold" / f"{batch}.files"
 if not manifest.exists():
     sys.exit(f"missing {manifest} (one corpus path per line)")
-paths = [l.strip() for l in manifest.read_text().splitlines() if l.strip()]
-if len(paths) < 8:
-    errs.append(f"manifest: {len(paths)} files, need >= 8")
-for p in paths:
+paths = [l for l in manifest.read_text().splitlines() if l.strip()]
+distinct = set()
+for i, p in enumerate(paths, 1):
+    if p in distinct:
+        errs.append(f"manifest row {i}: duplicate document")
+        continue
+    if not document(p, f"manifest row {i}"):
+        continue
+    distinct.add(p)
     f = ROOT / p
-    if not f.exists():
-        errs.append(f"missing {p}"); continue
     t = f.read_text(encoding="utf-8", errors="replace")
     words = len(t.split())
     if not 120 <= words <= 1200:
@@ -75,8 +122,10 @@ for p in paths:
             errs.append(f"{p}: e-mail domain {dom} is not a reserved example domain")
     if not t.lstrip().startswith("#"):
         errs.append(f"{p}: must start with a markdown heading")
-if docs - set(paths):
-    errs.append(f"gold points outside this batch: {docs - set(paths)}")
-print(f"{batch}: {len(paths)} files, {len(rows)} gold rows")
+if len(distinct) < 8:
+    errs.append(f"manifest: {len(distinct)} distinct documents, need >= 8")
+if docs - distinct:
+    errs.append("gold points outside this batch")
+print(f"{batch}: {len(distinct)} files, {len(rows)} gold rows")
 if errs:
     print("\n".join(errs)); sys.exit(1)
