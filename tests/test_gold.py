@@ -90,6 +90,34 @@ class GoldAcceptance(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("manifest", result.stdout)
 
+    def test_missing_manifest_prevents_acceptance_of_all_batches(self):
+        self.assertEqual(self.check_batch(self.row).returncode, 0)
+        (self.root / "gold/b02.jsonl").write_text(
+            (self.root / "gold/b01.jsonl").read_text(), encoding="utf-8")
+        result = subprocess.run(
+            [sys.executable, "tools/check_corpus.py", "--all"], cwd=self.root,
+            capture_output=True, text=True,
+        )
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("b02.files", result.stderr)
+
+    def test_manifest_paths_require_exact_spelling(self):
+        (self.root / "gold/b01.files").write_text(
+            "\n".join(self.paths[:-1] + [self.paths[-1] + " "]), encoding="utf-8")
+        self.assertEqual(self.check_batch(self.row).returncode, 1)
+
+    def test_merge_derives_relevance_from_checked_answers(self):
+        merge = Path(__file__).resolve().parents[1] / "tools/merge_gold.py"
+        shutil.copy(merge, self.root / "tools")
+        self.assertEqual(self.check_batch(dict(self.row, relevant=["stale"])).returncode, 0)
+        result = subprocess.run(
+            [sys.executable, "tools/merge_gold.py"], cwd=self.root,
+            capture_output=True, text=True, check=True,
+        )
+        row = json.loads(result.stdout.splitlines()[1])
+        self.assertEqual(row["relevant"], row["expect"])
+        self.assertEqual(row["expect"], [str(self.root.resolve() / self.paths[0])])
+
     def test_rejects_null_row(self):
         result = self.check_batch(None)
         self.assertEqual(result.returncode, 1)

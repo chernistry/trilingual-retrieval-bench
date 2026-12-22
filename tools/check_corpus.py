@@ -2,11 +2,23 @@
 """Verify one synthetic-corpus batch: files exist, language matches folder,
 length is in range, gold rows point at real files, no identifier shapes that
 could be mistaken for real ones. Exit 0 = batch accepted."""
-import json, re, sys
+import json, re, subprocess, sys
 from functools import lru_cache
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+if sys.argv[1:] == ["--all"]:
+    batches = sorted({p.stem for suffix in ("files", "jsonl")
+                      for p in (ROOT / "gold").glob(f"b*.{suffix}")})
+    if not batches:
+        sys.exit("no corpus batches found")
+    for name in batches:
+        result = subprocess.run([sys.executable, __file__, name])
+        if result.returncode:
+            sys.exit(1)
+    sys.exit(0)
+if len(sys.argv) != 2:
+    sys.exit("usage: check_corpus.py bNN | --all")
 batch = sys.argv[1]
 if not re.fullmatch(r"b[0-9]{2}", batch):
     sys.exit("expected a batch such as b01")
@@ -76,7 +88,7 @@ for i, r in enumerate(rows, 1):
 manifest = ROOT / "gold" / f"{batch}.files"
 if not manifest.exists():
     sys.exit(f"missing {manifest} (one corpus path per line)")
-paths = [l.strip() for l in manifest.read_text().splitlines() if l.strip()]
+paths = [l for l in manifest.read_text().splitlines() if l.strip()]
 distinct = set()
 for i, p in enumerate(paths, 1):
     if p in distinct:

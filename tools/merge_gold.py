@@ -13,5 +13,5 @@ for f in sorted(ROOT.glob("gold/b*.jsonl")):
         doc_lang = r["expect"][0].split("/")[1] if r.get("expect") else r["lang"]
         r["slice"] = "xling" if doc_lang != r["lang"] else r["lang"]
         r["expect"] = [str(ROOT / p) for p in r["expect"]]
-        r.setdefault("relevant", list(r["expect"]))
+        r["relevant"] = list(r["expect"])
         print(json.dumps(r, ensure_ascii=False))
