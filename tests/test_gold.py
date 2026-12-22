@@ -46,6 +46,50 @@ class GoldAcceptance(unittest.TestCase):
                     self.assertIn(field, result.stdout)
                     self.assertNotIn("Traceback", result.stderr)
 
+    def test_duplicate_rows_do_not_fill_the_manifest(self):
+        manifest = self.root / "gold/b01.files"
+        manifest.write_text("\n".join(self.paths[:7] + self.paths[:1]), encoding="utf-8")
+        result = self.check_batch(self.row)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("7 distinct", result.stdout)
+        self.assertIn("duplicate", result.stdout)
+
+    def test_rejects_duplicate_above_the_minimum(self):
+        (self.root / "gold/b01.files").write_text(
+            "\n".join(self.paths + [self.paths[1]]), encoding="utf-8")
+        self.assertIn("duplicate", self.check_batch(self.row).stdout)
+
+    def test_answer_members_are_distinct_within_a_query(self):
+        result = self.check_batch(dict(self.row, expect=self.paths[:1] * 2))
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("gold row 2", result.stdout)
+        self.assertIn("duplicate", result.stdout)
+        self.assertEqual(self.check_batch(self.row).returncode, 0)
+
+    def test_noncanonical_paths_are_not_additional_documents(self):
+        for alias in ("corpus/en/./b01-note-0.md", "corpus/en/../en/b01-note-0.md",
+                      "corpus/en", "gold/b01.files", "corpus/en//b01-note-0.md",
+                      "corpus/en/b01-NOTE-0.md", "corpus/en/b02-note-0.md", str(self.root / self.paths[0])):
+            with self.subTest(alias=alias):
+                (self.root / "gold/b01.files").write_text(
+                    "\n".join(self.paths + [alias]), encoding="utf-8")
+                result = self.check_batch(dict(self.row, expect=[alias]))
+                self.assertEqual(result.returncode, 1)
+                self.assertIn("gold row 2", result.stdout)
+                self.assertIn("manifest", result.stdout)
+                self.assertNotIn("Traceback", result.stderr)
+
+    def test_symlink_alias_does_not_count_twice(self):
+        alias = self.root / self.paths[-1]
+        alias.unlink()
+        try:
+            alias.symlink_to(self.root / self.paths[0])
+        except (OSError, NotImplementedError):
+            self.skipTest("symlinks unavailable")
+        result = self.check_batch(self.row)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("manifest", result.stdout)
+
     def test_rejects_null_row(self):
         result = self.check_batch(None)
         self.assertEqual(result.returncode, 1)
