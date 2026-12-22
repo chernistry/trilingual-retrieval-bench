@@ -92,14 +92,27 @@ class GoldAcceptance(unittest.TestCase):
 
     def test_missing_manifest_prevents_acceptance_of_all_batches(self):
         self.assertEqual(self.check_batch(self.row).returncode, 0)
-        (self.root / "gold/b02.jsonl").write_text(
+        (self.root / "gold/b11.jsonl").write_text(
             (self.root / "gold/b01.jsonl").read_text(), encoding="utf-8")
         result = subprocess.run(
             [sys.executable, "tools/check_corpus.py", "--all"], cwd=self.root,
             capture_output=True, text=True,
         )
         self.assertEqual(result.returncode, 1)
-        self.assertIn("b02.files", result.stderr)
+        self.assertIn("b11.files", result.stderr)
+
+    def test_missing_entire_required_batch_blocks_acceptance(self):
+        for number in range(1, 11):
+            if number != 7:
+                for suffix in ("jsonl", "files"):
+                    (self.root / f"gold/b{number:02d}.{suffix}").touch()
+        result = subprocess.run(
+            [sys.executable, "tools/check_corpus.py", "--all"], cwd=self.root,
+            capture_output=True, text=True,
+        )
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("b07.files", result.stderr)
+        self.assertIn("b07.jsonl", result.stderr)
 
     def test_manifest_paths_require_exact_spelling(self):
         (self.root / "gold/b01.files").write_text(

@@ -8,11 +8,15 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 if sys.argv[1:] == ["--all"]:
-    batches = sorted({p.stem for suffix in ("files", "jsonl")
-                      for p in (ROOT / "gold").glob(f"b*.{suffix}")})
-    if not batches:
-        sys.exit("no corpus batches found")
-    for name in batches:
+    batches = {f"b{i:02d}" for i in range(1, 11)}
+    batches.update(p.stem for suffix in ("files", "jsonl")
+                   for p in (ROOT / "gold").glob(f"b*.{suffix}"))
+    missing = [f"{name}.{suffix}" for name in sorted(batches)
+               for suffix in ("files", "jsonl")
+               if not (ROOT / "gold" / f"{name}.{suffix}").is_file()]
+    if missing:
+        sys.exit("missing batch files: " + ", ".join(missing))
+    for name in sorted(batches):
         result = subprocess.run([sys.executable, __file__, name])
         if result.returncode:
             sys.exit(1)

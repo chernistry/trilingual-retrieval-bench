@@ -69,8 +69,8 @@ answer multiple queries, but list it only once within a single answer set.
 These counts measure paths. They do not establish independent authorship
 or distinguish copied text.
 
-Run `make check` before `make eval`. The checker considers both manifest and query
-filenames, so an unpaired file fails. The merge step still reads the gold files
+Run `make check` before `make eval`. The checker requires all ten batches
+from `b01` to `b10` and checks an additional batch if either file is present. The merge step still reads the gold files
 directly and skips validation. It derives `relevant` from `expect` on every row.
 
 ## Indexing and evaluation (external engine)
